@@ -17,6 +17,9 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
 .minus{background:#c8323b}
 .gray{background:#343d4b;width:100%;margin-top:10px}
 .player{background:#191f2a;border:1px solid #303a49;border-radius:18px;padding:15px;margin:14px 0;min-width:0}
+.color-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:9px}
+.color-row label{font-size:13px;font-weight:bold;letter-spacing:.5px}
+.color-row input[type=color]{width:54px;height:42px;padding:3px;margin:0;border:1px solid #ffffff66;border-radius:9px;background:#252d39;cursor:pointer}
 .name{text-align:center;font-size:23px;font-weight:bold;overflow-wrap:anywhere}
 .score{text-align:center;font-size:clamp(80px,27vw,190px);font-weight:900;line-height:1;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -228,13 +231,18 @@ function render(){
       const mine=p.uid===myUid;
       const controls=host||mine;
       const playerNumber=slot==="p1"?"1":slot==="p2"?"2":"3";
-      return `<div class="player">
-        <div class="small">PLAYER ${playerNumber}${mine?" • YOU":""}</div>
+      const color=validColor(p.color)?p.color:"#191f2a";
+      return `<div class="player" style="background:${color};color:${contrastText(color)}">
+        <div class="small" style="color:inherit;opacity:.78">PLAYER ${playerNumber}${mine?" • YOU":""}</div>
         <div class="name">${escapeText(p.name)}</div>
         <div class="score">${p.score}</div>
         ${controls?`<div class="buttons">
           <button class="plus" onclick="changeScore('${slot}',1)">+1</button>
           <button class="minus" onclick="changeScore('${slot}',-1)">−1</button>
+        </div>
+        <div class="color-row">
+          <label for="color-${slot}">BACKGROUND COLOR</label>
+          <input id="color-${slot}" type="color" value="${color}" aria-label="Choose background color for ${escapeText(p.name)}" onchange="changeColor('${slot}',this.value)">
         </div>`:""}
         ${host?`<button class="gray" onclick="renamePlayer('${slot}')">CHANGE NAME</button>
         ${slot!=="p1"?`<button class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
@@ -245,6 +253,30 @@ function render(){
 
 function escapeText(s){
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function validColor(value){
+  return typeof value==="string" && /^#[0-9a-fA-F]{6}$/.test(value);
+}
+
+function contrastText(hex){
+  const value=hex.replace("#","");
+  const r=parseInt(value.slice(0,2),16);
+  const g=parseInt(value.slice(2,4),16);
+  const b=parseInt(value.slice(4,6),16);
+  const luminance=(0.299*r+0.587*g+0.114*b);
+  return luminance>150?"#101318":"#ffffff";
+}
+
+async function changeColor(slot,color){
+  if(!validColor(color))return message("Please choose a valid color.");
+  try{
+    await db.collection("rooms").doc(currentRoom).update({
+      ["players."+slot+".color"]:color
+    });
+  }catch(e){
+    message("Color update failed: "+e.message);
+  }
 }
 
 async function changeScore(slot,amount){
