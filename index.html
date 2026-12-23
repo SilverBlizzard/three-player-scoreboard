@@ -3,147 +3,235 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Three Player Scoreboard</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  padding: 14px;
-  background: #090b0f;
-  color: white;
-  font-family: Arial, sans-serif;
-}
-header {
-  text-align: center;
-  padding: 12px 0 18px;
-}
-h1 {
-  font-size: 23px;
-  margin: 5px;
-  letter-spacing: 2px;
-}
-.status {
-  color: #a0aabb;
-  font-size: 12px;
-  margin-top: 8px;
-}
-.player {
-  background: #191f2a;
-  border: 1px solid #303a49;
-  border-radius: 18px;
-  padding: 15px;
-  margin-bottom: 15px;
-}
-.name {
-  width: 100%;
-  text-align: center;
-  background: transparent;
-  border: none;
-  color: white;
-  font-size: 22px;
-  font-weight: bold;
-  outline: none;
-}
-.score {
-  text-align: center;
-  font-size: clamp(110px, 30vw, 190px);
-  line-height: 1.15;
-  font-weight: 900;
-  letter-spacing: -5px;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-button {
-  border: none;
-  border-radius: 13px;
-  height: 75px;
-  color: white;
-  font-size: 34px;
-  font-weight: bold;
-  cursor: pointer;
-}
-.plus { background: #168447; }
-.minus { background: #c8323b; }
-button:active { opacity: .7; }
-.reset {
-  width: 100%;
-  height: 55px;
-  font-size: 18px;
-  background: #343d4b;
-  margin: 5px 0 20px;
-}
-.rank {
-  text-align: center;
-  color: #aab5c5;
-  font-size: 14px;
-  margin: 0 0 12px;
-}
+*{box-sizing:border-box}
+body{margin:0;padding:15px;background:#090b0f;color:white;font-family:Arial,sans-serif}
+h1{text-align:center;font-size:24px}
+input{background:#252d39;color:white;border:1px solid #465267;border-radius:10px;padding:14px;font-size:18px;width:100%;margin:7px 0}
+button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-weight:bold;cursor:pointer}
+.primary{background:#176cba;width:100%}
+.plus{background:#168447}
+.minus{background:#c8323b}
+.gray{background:#343d4b;width:100%;margin-top:10px}
+.player{background:#191f2a;border:1px solid #303a49;border-radius:18px;padding:15px;margin:14px 0}
+.name{text-align:center;font-size:23px;font-weight:bold}
+.score{text-align:center;font-size:clamp(110px,30vw,190px);font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.buttons button{height:75px;font-size:35px}
+.small{font-size:14px;color:#aab5c5;text-align:center}
+.hidden{display:none}
+#message{color:#ffcf70;text-align:center;margin:12px}
 </style>
 </head>
 <body>
+<h1>THREE PLAYER SCOREBOARD</h1>
+<div id="message">Connecting...</div>
 
-<header>
-  <h1>THREE PLAYER SCOREBOARD</h1>
-  <div class="status">LOCAL PREVIEW • NOT SHARED YET</div>
-</header>
+<section id="home">
+  <h2>Create a game</h2>
+  <input id="hostName" placeholder="Your player name" maxlength="20">
+  <button class="primary" onclick="createRoom()">CREATE ROOM</button>
+  <hr>
+  <h2>Join a game</h2>
+  <input id="roomInput" placeholder="Enter room code" maxlength="12">
+  <input id="joinName" placeholder="Your player name" maxlength="20">
+  <button class="primary" onclick="joinRoom()">JOIN ROOM</button>
+</section>
 
-<main id="players"></main>
+<section id="game" class="hidden">
+  <div class="small">ROOM CODE</div>
+  <h2 id="roomCode" style="text-align:center;letter-spacing:4px"></h2>
+  <button class="gray" onclick="copyCode()">COPY ROOM CODE</button>
+  <div id="players"></div>
+  <div id="hostControls" class="hidden">
+    <button class="gray" onclick="resetGame()">NEW GAME / RESET ALL SCORES</button>
+  </div>
+  <button class="gray" onclick="leaveRoom()">LEAVE ROOM</button>
+</section>
 
-<button class="reset" onclick="resetScores()">
-  NEW GAME / RESET SCORES
-</button>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
 <script>
-const players = [
-  { name: "PLAYER 1", score: 0 },
-  { name: "PLAYER 2", score: 0 },
-  { name: "PLAYER 3", score: 0 }
-];
+const firebaseConfig = {
+  apiKey: "AIzaSyCO_hoP6-lsELzQhnQcodJ9XVfkoxw2wm0",
+  authDomain: "three-person-scoreboard.firebaseapp.com",
+  projectId: "three-person-scoreboard",
+  storageBucket: "three-person-scoreboard.firebasestorage.app",
+  messagingSenderId: "908560371476",
+  appId: "1:908560371476:web:68bf70dde3089cc3f3fc01",
+  measurementId: "G-Q063S7915M"
+};
 
-function changeScore(index, amount) {
-  players[index].score += amount;
-  render();
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+let currentRoom = null;
+let currentData = null;
+let unsubscribe = null;
+let myUid = null;
+
+function message(t){
+  document.getElementById("message").textContent=t;
 }
 
-function resetScores() {
-  if (confirm("Reset all three scores to zero?")) {
-    players.forEach(player => player.score = 0);
+auth.signInAnonymously().then(result=>{
+  myUid=result.user.uid;
+  message("Connected. Create or join a room.");
+}).catch(e=>message(e.message));
+
+function makeCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes=new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes,b=>chars[b%chars.length]).join("");
+}
+
+async function createRoom(){
+  const name=document.getElementById("hostName").value.trim();
+  if(!name)return message("Enter your name first.");
+  if(!myUid)return message("Still connecting. Try again.");
+  try{
+    let code=makeCode();
+    const data={
+      hostUid:myUid,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+      players:{
+        p1:{uid:myUid,name:name,score:0},
+        p2:null,
+        p3:null
+      }
+    };
+    await db.collection("rooms").doc(code).set(data);
+    openRoom(code);
+  }catch(e){message("Could not create room: "+e.message);}
+}
+
+async function joinRoom(){
+  const code=document.getElementById("roomInput").value.trim().toUpperCase();
+  const name=document.getElementById("joinName").value.trim();
+  if(code.length!==12)return message("Enter the 12-character room code.");
+  if(!name)return message("Enter your name first.");
+  try{
+    const ref=db.collection("rooms").doc(code);
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists)throw Error("Room not found.");
+      const players=snap.data().players;
+      if(Object.values(players).some(p=>p && p.uid===myUid))return;
+      const slot=["p2","p3"].find(k=>!players[k]);
+      if(!slot)throw Error("This room already has three players.");
+      tx.update(ref,{["players."+slot]:{uid:myUid,name:name,score:0}});
+    });
+    openRoom(code);
+  }catch(e){message(e.message);}
+}
+
+function openRoom(code){
+  if(unsubscribe)unsubscribe();
+  currentRoom=code;
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  document.getElementById("roomCode").textContent=code;
+  unsubscribe=db.collection("rooms").doc(code).onSnapshot(snap=>{
+    if(!snap.exists){message("This room no longer exists.");return;}
+    currentData=snap.data();
     render();
-  }
+  },e=>message("Room error: "+e.message));
 }
 
-function render() {
-  const sorted = [...players].sort((a,b) => b.score - a.score);
-
-  document.getElementById("players").innerHTML =
-    players.map((player, index) => {
-      const rank = sorted.indexOf(player) + 1;
-      return `
-        <section class="player">
-          <div class="rank">RANK ${rank}</div>
-          <input class="name"
-            value="${player.name.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}"
-            aria-label="Player ${index + 1} name"
-            onchange="players[${index}].name=this.value">
-          <div class="score">${player.score}</div>
-          <div class="buttons">
-            <button class="plus"
-              onclick="changeScore(${index},1)">+1</button>
-            <button class="minus"
-              onclick="changeScore(${index},-1)">−1</button>
-          </div>
-        </section>
-      `;
-    }).join("");
+function render(){
+  if(!currentData)return;
+  const players=currentData.players;
+  const host=currentData.hostUid===myUid;
+  document.getElementById("hostControls").classList.toggle("hidden",!host);
+  const active=Object.entries(players)
+    .filter(([slot,p])=>p)
+    .sort((a,b)=>b[1].score-a[1].score);
+  document.getElementById("players").innerHTML=active.map(([slot,p],i)=>{
+    const mine=p.uid===myUid;
+    const controls=host||mine;
+    return `<div class="player">
+      <div class="small">RANK ${i+1}${mine?" • YOU":""}</div>
+      <div class="name">${escapeText(p.name)}</div>
+      <div class="score">${p.score}</div>
+      ${controls?`<div class="buttons">
+        <button class="plus" onclick="changeScore('${slot}',1)">+1</button>
+        <button class="minus" onclick="changeScore('${slot}',-1)">−1</button>
+      </div>`:""}
+      ${host?`<button class="gray" onclick="renamePlayer('${slot}')">CHANGE NAME</button>
+      ${slot!=="p1"?`<button class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
+    </div>`;
+  }).join("");
+  message(host?"You are the host.":"Live scoreboard connected.");
 }
 
-render();
+function escapeText(s){
+  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function changeScore(slot,amount){
+  try{
+    await db.collection("rooms").doc(currentRoom).update({
+      ["players."+slot+".score"]:
+        firebase.firestore.FieldValue.increment(amount)
+    });
+  }catch(e){message("Score update failed: "+e.message);}
+}
+
+async function renamePlayer(slot){
+  const old=currentData.players[slot].name;
+  const name=prompt("Enter the new player name:",old);
+  if(name===null)return;
+  if(!name.trim()||name.trim().length>20)return message("Name must be 1–20 characters.");
+  try{
+    await db.collection("rooms").doc(currentRoom).update({
+      ["players."+slot+".name"]:name.trim()
+    });
+  }catch(e){message("Name update failed: "+e.message);}
+}
+
+async function removePlayer(slot){
+  if(!confirm("Remove this player from the room?"))return;
+  try{
+    await db.collection("rooms").doc(currentRoom).update({
+      ["players."+slot]:null
+    });
+  }catch(e){message("Could not remove player: "+e.message);}
+}
+
+async function resetGame(){
+  if(!confirm("Reset all player scores to zero?"))return;
+  try{
+    const updates={};
+    ["p1","p2","p3"].forEach(slot=>{
+      if(currentData.players[slot])
+        updates["players."+slot+".score"]=0;
+    });
+    await db.collection("rooms").doc(currentRoom).update(updates);
+  }catch(e){message("Reset failed: "+e.message);}
+}
+
+async function copyCode(){
+  try{
+    await navigator.clipboard.writeText(currentRoom);
+    message("Room code copied!");
+  }catch(e){message("Your room code is "+currentRoom);}
+}
+
+function leaveRoom(){
+  if(unsubscribe)unsubscribe();
+  unsubscribe=null;
+  currentRoom=null;
+  currentData=null;
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("home").classList.remove("hidden");
+  message("You left the room. Your game remains saved.");
+}
 </script>
 </body>
 </html>
