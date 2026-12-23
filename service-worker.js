@@ -1,4 +1,4 @@
-const CACHE_NAME = "three-player-scoreboard-v1";
+const CACHE_NAME = "three-player-scoreboard-v2";
 const APP_SHELL = ["./", "./index.html", "./manifest.json", "./scoreboard-icon.svg"];
 
 self.addEventListener("install", event => {
