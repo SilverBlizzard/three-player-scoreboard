@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090b0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./scoreboard-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./scoreboard-icon.svg">
 <title>Three Player Scoreboard</title>
 <style>
 *{box-sizing:border-box}
@@ -588,6 +595,15 @@ async function copyCode(){
 
 function leaveRoom(){
   showHome("You left the room. Your game remains saved.");
+}
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(error => {
+      console.warn("App install support could not start:", error);
+    });
+  });
 }
 </script>
 </body>
