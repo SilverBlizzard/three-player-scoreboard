@@ -297,6 +297,7 @@ function render(){
           <div class="color-value" id="color-value-${slot}">${color}</div>
         </div>`:""}
         ${host?`<button class="gray" onclick="renamePlayer('${slot}')">CHANGE NAME</button>
+        ${!mine?`<button class="primary" onclick="transferHost('${slot}')">MAKE HOST</button>`:""}
         ${slot!=="p1"?`<button class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
       </div>`;
     }).join("");
@@ -575,6 +576,28 @@ async function removePlayer(slot){
       ["players."+slot]:null
     });
   }catch(e){message("Could not remove player: "+e.message);}
+}
+
+async function transferHost(slot){
+  if(currentData?.hostUid!==myUid)return message("Only the current host can transfer host privileges.");
+  const target=currentData.players?.[slot];
+  if(!target)return message("That player is no longer in the room.");
+  if(target.uid===myUid)return message("You are already the host.");
+  if(!confirm("Make "+target.name+" the new host? You will become a regular player."))return;
+  try{
+    const ref=db.collection("rooms").doc(currentRoom);
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists)throw Error("Room not found.");
+      const data=snap.data();
+      if(data.hostUid!==myUid)throw Error("Host privileges have already changed.");
+      const currentTarget=data.players?.[slot];
+      if(!currentTarget || currentTarget.uid!==target.uid)
+        throw Error("That player is no longer in the room.");
+      tx.update(ref,{hostUid:target.uid});
+    });
+    message("Host privileges transferred to "+target.name+".");
+  }catch(e){message("Could not transfer host: "+e.message);}
 }
 
 async function resetGame(){
