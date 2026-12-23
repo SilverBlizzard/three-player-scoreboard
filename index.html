@@ -250,7 +250,7 @@ function render(){
       const controls=host||mine;
       const playerNumber=slot==="p1"?"1":slot==="p2"?"2":"3";
       const color=validColor(p.color)?p.color:"#191f2a";
-      return `<div class="player" style="background:${color};color:${contrastText(color)}">
+      return `<div class="player" data-slot="${slot}" style="background:${color};color:${contrastText(color)}">
         <div class="small" style="color:inherit;opacity:.78">PLAYER ${playerNumber}${mine?" • YOU":""}</div>
         <div class="name">${escapeText(p.name)}</div>
         <div class="score">${p.score}</div>
@@ -398,6 +398,15 @@ async function changeColor(slot,color){
 
 async function changeScore(slot,amount){
   if(currentData?.gameFinished)return message("The game is finished. The host must start a new game.");
+
+  // Update this phone's display immediately; the transaction below still
+  // validates and saves the change in Firestore for every connected player.
+  const scoreElement=document.querySelector('.player[data-slot="'+slot+'"] .score');
+  if(scoreElement){
+    const displayedScore=Number(scoreElement.textContent);
+    if(Number.isFinite(displayedScore))scoreElement.textContent=String(displayedScore+amount);
+  }
+
   try{
     const ref=db.collection("rooms").doc(currentRoom);
     await db.runTransaction(async tx=>{
@@ -405,13 +414,17 @@ async function changeScore(slot,amount){
       if(!snap.exists)throw Error("Room not found.");
       const data=snap.data(), player=data.players[slot];
       if(!player)throw Error("That player is no longer in the room.");
+      if(data.gameFinished)throw Error("The game is finished. The host must start a new game.");
       const previousScore=player.score;
       tx.update(ref,{
         ["players."+slot+".score"]:previousScore+amount,
         lastAction:{slot:slot,delta:amount,previousScore:previousScore,byUid:myUid,at:Date.now()}
       });
     });
-  }catch(e){message("Score update failed: "+e.message);}
+  }catch(e){
+    render();
+    message("Score update failed: "+e.message);
+  }
 }
 
 async function undoLastScore(){
