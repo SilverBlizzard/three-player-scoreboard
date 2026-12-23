@@ -134,7 +134,14 @@ function startAuthentication(){
     auth.onAuthStateChanged(user => {
       if (user) {
         myUid = user.uid;
-        message("Connected. Create or join a room.");
+        const savedRoom=loadSavedRoom();
+        if(savedRoom){
+          message("Reconnecting to your game...");
+          openRoom(savedRoom);
+          requestWakeLock();
+        }else{
+          message("Connected. Create or join a room.");
+        }
       } else {
         message("Signing in securely...");
         auth.signInAnonymously().catch(e => {
@@ -200,7 +207,23 @@ async function joinRoom(){
   }catch(e){message(e.message);}
 }
 
+const SAVED_ROOM_KEY="threePlayerScoreboardRoom";
+
+function loadSavedRoom(){
+  try{
+    const code=localStorage.getItem(SAVED_ROOM_KEY);
+    return code && /^[A-Z0-9]{12}$/.test(code) ? code : null;
+  }catch(e){return null;}
+}
+function saveRoom(code){
+  try{localStorage.setItem(SAVED_ROOM_KEY,code);}catch(e){}
+}
+function clearSavedRoom(){
+  try{localStorage.removeItem(SAVED_ROOM_KEY);}catch(e){}
+}
+
 function showHome(text){
+  clearSavedRoom();
   if(unsubscribe)unsubscribe();
   unsubscribe=null;
   currentRoom=null;
@@ -212,6 +235,7 @@ function showHome(text){
 }
 
 function openRoom(code){
+  saveRoom(code);
   if(unsubscribe)unsubscribe();
   currentRoom=code;
   currentData=null;
