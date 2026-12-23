@@ -444,18 +444,22 @@ async function changeScore(slot,amount){
 
   try{
     const ref=db.collection("rooms").doc(currentRoom);
-    await db.runTransaction(async tx=>{
+    const confirmedScore=await db.runTransaction(async tx=>{
       const snap=await tx.get(ref);
       if(!snap.exists)throw Error("Room not found.");
       const data=snap.data(), player=data.players[slot];
       if(!player)throw Error("That player is no longer in the room.");
       if(data.gameFinished)throw Error("The game is finished. The host must start a new game.");
       const previousScore=player.score;
+      const nextScore=previousScore+amount;
       tx.update(ref,{
-        ["players."+slot+".score"]:previousScore+amount,
+        ["players."+slot+".score"]:nextScore,
         lastAction:{slot:slot,delta:amount,previousScore:previousScore,byUid:myUid,at:Date.now()}
       });
+      return nextScore;
     });
+    // Keep local data aligned with the committed score before the final repaint.
+    if(currentData?.players?.[slot])currentData.players[slot].score=confirmedScore;
   }catch(e){
     message("Score update failed: "+e.message);
   }finally{
