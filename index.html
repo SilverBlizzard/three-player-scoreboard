@@ -10,8 +10,7 @@ html{min-height:100%;background:#090b0f}
 body{margin:0;padding:15px;background:#090b0f;color:white;font-family:Arial,sans-serif;min-height:100vh}
 h1{text-align:center;font-size:24px;margin:8px 0 12px}
 h2{margin:14px 0 8px}
-input{background:#252d39;color:w
-hite;border:1px solid #465267;border-radius:10px;padding:14px;font-size:18px;width:100%;margin:7px 0}
+input{background:#252d39;color:white;border:1px solid #465267;border-radius:10px;padding:14px;font-size:18px;width:100%;margin:7px 0}
 button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-weight:bold;cursor:pointer}
 .primary{background:#176cba;width:100%}
 .plus{background:#168447}
@@ -28,8 +27,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
 #players{display:flex;flex-direction:column;gap:0}
 #roomCode{margin:6px 0}
 .player .gray{font-size:15px;padding:11px}
-@media (orientation:landscape) and 
-(max-height:650px){
+@media (orientation:landscape) and (max-height:650px){
   body{padding:5px 8px;min-height:100dvh}
   h1{font-size:17px;margin:2px 0 4px}
   #message{font-size:12px;margin:3px}
@@ -48,8 +46,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
 }
 @media (max-width:360px) and (orientation:portrait){
   body{padding:9px}
-  .score{font-size:clamp(76px,25vw,130
-px)}
+  .score{font-size:clamp(76px,25vw,130px)}
   .player{padding:11px;margin:10px 0}
 }
 </style>
@@ -63,8 +60,7 @@ px)}
   <button class="primary" onclick="createRoom()">CREATE ROOM</button>
   <hr>
   <h2>Join a game</h2>
-  <input id="roomInput" 
-placeholder="Enter room code" maxlength="12">
+  <input id="roomInput" placeholder="Enter room code" maxlength="12">
   <input id="joinName" placeholder="Your player name" maxlength="20">
   <button class="primary" onclick="joinRoom()">JOIN ROOM</button>
 </section>
@@ -79,8 +75,7 @@ placeholder="Enter room code" maxlength="12">
   <button class="gray" onclick="leaveRoom()">LEAVE ROOM</button>
 </section>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" onerror="document.getElementById('message').textContent='Could not load Firebase. Check your internet connection and reload.'"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" onerror="document.getElementById('message').textContent='Could not load Firebase sign-in. Check your internet 
-connection and reload.'"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" onerror="document.getElementById('message').textContent='Could not load Firebase sign-in. Check your internet connection and reload.'"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" onerror="document.getElementById('message').textContent='Could not load the scoreboard database. Check your internet connection and reload.'"></script>
 <script>
 const firebaseConfig = {
@@ -89,8 +84,7 @@ const firebaseConfig = {
   projectId: "three-person-scoreboard",
   storageBucket: "three-person-scoreboard.firebasestorage.app",
   messagingSenderId: "908560371476",
-  appId: "1:908560371476:web:68bf70dd
-e3089cc3f3fc01",
+  appId: "1:908560371476:web:68bf70dde3089cc3f3fc01",
   measurementId: "G-Q063S7915M"
 };
 
@@ -107,8 +101,7 @@ function message(t){
 }
 
 // Show useful errors instead of leaving the page stuck on "Connecting...".
-window.addEventListener("error", 
-event => {
+window.addEventListener("error", event => {
   message("Page error: " + (event.message || "JavaScript could not start."));
 });
 window.addEventListener("unhandledrejection", event => {
@@ -119,8 +112,7 @@ window.addEventListener("unhandledrejection", event => {
 function startAuthentication(){
   try {
     if (!window.firebase || !firebase.apps || !firebase.apps.length) {
-      message("Firebase did not load. 
-Check your internet connection and reload.");
+      message("Firebase did not load. Check your internet connection and reload.");
       return;
     }
     auth.onAuthStateChanged(user => {
@@ -192,8 +184,7 @@ function showHome(text){
   unsubscribe=null;
   currentRoom=null;
   currentData=null;
-  document.getElementById("players").i
-nnerHTML="";
+  document.getElementById("players").innerHTML="";
   document.getElementById("game").classList.add("hidden");
   document.getElementById("home").classList.remove("hidden");
   message(text);
@@ -236,8 +227,7 @@ function render(){
       const p=players[slot];
       const mine=p.uid===myUid;
       const controls=host||mine;
-      const playerNumber=slot==="p1"?"1
-":slot==="p2"?"2":"3";
+      const playerNumber=slot==="p1"?"1":slot==="p2"?"2":"3";
       return `<div class="player">
         <div class="small">PLAYER ${playerNumber}${mine?" • YOU":""}</div>
         <div class="name">${escapeText(p.name)}</div>
@@ -247,8 +237,7 @@ function render(){
           <button class="minus" onclick="changeScore('${slot}',-1)">−1</button>
         </div>`:""}
         ${host?`<button class="gray" onclick="renamePlayer('${slot}')">CHANGE NAME</button>
-        ${slot!=="p1"?`<button 
-class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
+        ${slot!=="p1"?`<button class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
       </div>`;
     }).join("");
   message(host?"You are the host.":"Live scoreboard connected.");
@@ -260,8 +249,7 @@ function escapeText(s){
 
 async function changeScore(slot,amount){
   try{
-    await db.collection("rooms").doc(cur
-rentRoom).update({
+    await db.collection("rooms").doc(currentRoom).update({
       ["players."+slot+".score"]:
         firebase.firestore.FieldValue.increment(amount)
     });
@@ -303,8 +291,7 @@ async function resetGame(){
 
 async function copyCode(){
   try{
-    await navigator.clipboard.writeText(
-currentRoom);
+    await navigator.clipboard.writeText(currentRoom);
     message("Room code copied!");
   }catch(e){message("Your room code is "+currentRoom);}
 }
