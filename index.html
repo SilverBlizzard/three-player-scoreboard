@@ -95,6 +95,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
     <div id="historyPanel" class="hidden"></div>
     <button class="gray" onclick="resetGame()">NEW GAME / RESET ALL SCORES</button>
   </div>
+  <audio id="winnerSound" preload="auto" src="https://sfxmint.com/dl/crowd-chant-15.mp3"></audio>
   <div id="winnerOverlay" class="hidden" role="status" aria-live="polite">
     <div id="confettiLayer" aria-hidden="true"></div>
     <div id="winnerContent"></div>
@@ -542,17 +543,18 @@ function renderHistory(){
   }).join("");
 }
 
-function playCongratulations(){
-  if(!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window))return;
+function playWinnerCheer(){
+  const audio=document.getElementById("winnerSound");
+  if(!audio)return;
   try{
-    window.speechSynthesis.cancel();
-    const announcement=new SpeechSynthesisUtterance("Congratulations!");
-    announcement.rate=0.95;
-    announcement.pitch=1.12;
-    announcement.volume=1;
-    window.speechSynthesis.speak(announcement);
+    audio.pause();
+    audio.currentTime=0;
+    const playback=audio.play();
+    if(playback && typeof playback.catch==="function"){
+      playback.catch(()=>message("Winner celebration is ready, but this phone blocked automatic audio. Tap the screen once and try the next game."));
+    }
   }catch(e){
-    // Keep the winner announcement working even if speech is unavailable.
+    // Keep the winner announcement working even if audio is unavailable.
   }
 }
 
@@ -564,7 +566,7 @@ function renderWinner(){
   const isNewAnnouncement=overlay.classList.contains("hidden");
   overlay.classList.remove("hidden");
   if(isNewAnnouncement){
-    playCongratulations();
+    playWinnerCheer();
     const layer=document.getElementById("confettiLayer");
     const colors=["#ff4d6d","#ffd166","#06d6a0","#4cc9f0","#c77dff","#ffffff"];
     layer.innerHTML=Array.from({length:90},(_,i)=>"<span class=\"confetti-piece\" style=\"--x:"+((i*37)%100)+"%;--drift:"+(((i*19)%180)-90)+"px;--turn:"+((i*43)%360)+"deg;--delay:"+((i%18)*0.045)+"s;--color:"+colors[i%colors.length]+"\"></span>").join("");
