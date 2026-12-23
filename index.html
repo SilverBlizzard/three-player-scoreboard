@@ -230,7 +230,8 @@ function openRoom(code){
       return;
     }
     currentData=nextData;
-    render();
+    // Avoid repainting over an optimistic local score while its writes settle.
+    if(!pendingScoreWrites)render();
   },e=>message("Room error: "+e.message));
 }
 
@@ -396,16 +397,19 @@ async function changeColor(slot,color){
   }
 }
 
+let pendingScoreWrites=0;
+
 async function changeScore(slot,amount){
   if(currentData?.gameFinished)return message("The game is finished. The host must start a new game.");
 
-  // Update this phone's display immediately; the transaction below still
-  // validates and saves the change in Firestore for every connected player.
+  // Update this phone immediately, then temporarily hold back snapshot repaints
+  // until all local score transactions have settled.
   const scoreElement=document.querySelector('.player[data-slot="'+slot+'"] .score');
   if(scoreElement){
     const displayedScore=Number(scoreElement.textContent);
     if(Number.isFinite(displayedScore))scoreElement.textContent=String(displayedScore+amount);
   }
+  pendingScoreWrites++;
 
   try{
     const ref=db.collection("rooms").doc(currentRoom);
@@ -422,8 +426,10 @@ async function changeScore(slot,amount){
       });
     });
   }catch(e){
-    render();
     message("Score update failed: "+e.message);
+  }finally{
+    pendingScoreWrites=Math.max(0,pendingScoreWrites-1);
+    if(!pendingScoreWrites && currentData)render();
   }
 }
 
