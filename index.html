@@ -54,7 +54,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
   #game>.small,#roomCode,#game>button.gray,#hostControls{display:none!important}
   #players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch;flex:1;min-height:0}
   .player{margin:0;padding:8px;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:4px;min-height:0}
-  .player>.small,.color-picker,.player>.gray{display:none!important}
+  .player>.small,.color-picker,.player>.gray,.player>.make-host{display:none!important}
   .name{font-size:clamp(30px,8vh,52px);line-height:1.08;text-align:center;width:100%;overflow-wrap:anywhere}
   .score{font-size:clamp(42px,min(66vh,24vw),480px);line-height:1;white-space:nowrap;overflow:hidden;width:100%;text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
   .buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:220px;flex-shrink:0}
@@ -297,7 +297,7 @@ function render(){
           <div class="color-value" id="color-value-${slot}">${color}</div>
         </div>`:""}
         ${host?`<button class="gray" onclick="renamePlayer('${slot}')">CHANGE NAME</button>
-        ${!mine?`<button class="primary" onclick="transferHost('${slot}')">MAKE HOST</button>`:""}
+        ${!mine?`<button class="primary make-host" onclick="transferHost('${slot}')">MAKE HOST</button>`:""}
         ${slot!=="p1"?`<button class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
       </div>`;
     }).join("");
