@@ -38,9 +38,11 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
 #message{color:#ffcf70;text-align:center;margin:12px}
 #historyPanel{background:#111722;border:1px solid #39475b;border-radius:12px;padding:12px;margin-top:10px;max-height:220px;overflow:auto}
 .history-entry{padding:9px 0;border-bottom:1px solid #303a49;font-size:14px;line-height:1.5}
-#winnerOverlay{position:fixed;inset:0;z-index:50;background:rgba(3,7,14,.94);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+#winnerOverlay{position:fixed;inset:0;z-index:50;background:rgba(3,7,14,.94);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;overflow:hidden}
 #winnerOverlay.hidden{display:none!important}
-#winnerContent{font-size:clamp(28px,7vw,54px);font-weight:900;line-height:1.25}
+#winnerContent{position:relative;z-index:2;font-size:clamp(28px,7vw,54px);font-weight:900;line-height:1.25}
+.confetti-piece{position:absolute;top:-12px;left:var(--x);width:9px;height:15px;background:var(--color);opacity:0;pointer-events:none;animation:confetti-fall 3.8s ease-in var(--delay) forwards;transform:rotate(var(--turn))}
+@keyframes confetti-fall{0%{opacity:1;transform:translate3d(0,-5vh,0) rotate(0deg)}100%{opacity:0;transform:translate3d(var(--drift),110vh,0) rotate(760deg)}}
 #winnerContent small{display:block;font-size:18px;font-weight:500;margin-top:18px;color:#c6d2e2}
 
 #players{display:flex;flex-direction:column;gap:0}
@@ -53,6 +55,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
   #game{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
   #game>.small,#roomCode,#game>button.gray,#hostControls{display:none!important}
   #players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch;flex:1;min-height:0}
+  #players.two-players{grid-template-columns:repeat(2,minmax(0,1fr))}
   .player{margin:0;padding:8px;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:4px;min-height:0}
   .player>.small,.color-picker,.player>.gray,.player>.make-host{display:none!important}
   .name{font-size:clamp(30px,8vh,52px);line-height:1.08;text-align:center;width:100%;overflow-wrap:anywhere}
@@ -93,6 +96,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
     <button class="gray" onclick="resetGame()">NEW GAME / RESET ALL SCORES</button>
   </div>
   <div id="winnerOverlay" class="hidden" role="status" aria-live="polite">
+    <div id="confettiLayer" aria-hidden="true"></div>
     <div id="winnerContent"></div>
   </div>
   <button class="gray" onclick="leaveRoom()">LEAVE ROOM</button>
@@ -274,7 +278,9 @@ function render(){
 
   // Keep the three player positions fixed: Player 1, Player 2, Player 3.
   const fixedSlots=["p1","p2","p3"];
-  document.getElementById("players").innerHTML=fixedSlots
+  const playersElement=document.getElementById("players");
+  playersElement.classList.toggle("two-players",fixedSlots.filter(slot=>players[slot]).length===2);
+  playersElement.innerHTML=fixedSlots
     .filter(slot=>players[slot])
     .map(slot=>{
       const p=players[slot];
@@ -541,7 +547,13 @@ function renderWinner(){
   const content=document.getElementById("winnerContent");
   const game=currentData?.gameFinished;
   if(!game){overlay.classList.add("hidden");return;}
+  const isNewAnnouncement=overlay.classList.contains("hidden");
   overlay.classList.remove("hidden");
+  if(isNewAnnouncement){
+    const layer=document.getElementById("confettiLayer");
+    const colors=["#ff4d6d","#ffd166","#06d6a0","#4cc9f0","#c77dff","#ffffff"];
+    layer.innerHTML=Array.from({length:90},(_,i)=>"<span class=\"confetti-piece\" style=\"--x:"+((i*37)%100)+"%;--drift:"+(((i*19)%180)-90)+"px;--turn:"+((i*43)%360)+"deg;--delay:"+((i%18)*0.045)+"s;--color:"+colors[i%colors.length]+"\"></span>").join("");
+  }
   content.innerHTML=(game.tie?"IT'S A TIE!":"🏆 "+escapeText(game.winner)+" WINS!")+ 
     '<small>Final score: '+game.winningScore+'<br>The host can start a new game when ready.</small>';
 }
