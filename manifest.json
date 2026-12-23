@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Three Player Scoreboard",
+  "short_name": "Scoreboard",
+  "description": "A live shared three-player scoreboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b0f",
+  "theme_color": "#090b0f",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./scoreboard-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
