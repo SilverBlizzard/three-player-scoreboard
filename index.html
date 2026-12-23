@@ -29,6 +29,13 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
 .small{font-size:14px;color:#aab5c5;text-align:center}
 .hidden{display:none!important}
 #message{color:#ffcf70;text-align:center;margin:12px}
+#historyPanel{background:#111722;border:1px solid #39475b;border-radius:12px;padding:12px;margin-top:10px;max-height:220px;overflow:auto}
+.history-entry{padding:9px 0;border-bottom:1px solid #303a49;font-size:14px;line-height:1.5}
+#winnerOverlay{position:fixed;inset:0;z-index:50;background:rgba(3,7,14,.94);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+#winnerOverlay.hidden{display:none!important}
+#winnerContent{font-size:clamp(28px,7vw,54px);font-weight:900;line-height:1.25}
+#winnerContent small{display:block;font-size:18px;font-weight:500;margin-top:18px;color:#c6d2e2}
+
 #players{display:flex;flex-direction:column;gap:0}
 #roomCode{margin:6px 0}
 .player .gray{font-size:15px;padding:11px}
@@ -70,7 +77,14 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
   <button class="gray" onclick="copyCode()">COPY ROOM CODE</button>
   <div id="players"></div>
   <div id="hostControls" class="hidden">
+    <button class="primary" onclick="undoLastScore()" id="undoButton">UNDO LAST SCORE</button>
+    <button class="primary" onclick="finishGame()">FINISH GAME & ANNOUNCE WINNER</button>
+    <button class="gray" onclick="toggleHistory()">GAME HISTORY</button>
+    <div id="historyPanel" class="hidden"></div>
     <button class="gray" onclick="resetGame()">NEW GAME / RESET ALL SCORES</button>
+  </div>
+  <div id="winnerOverlay" class="hidden" role="status" aria-live="polite">
+    <div id="winnerContent"></div>
   </div>
   <button class="gray" onclick="leaveRoom()">LEAVE ROOM</button>
 </section>
@@ -152,10 +166,14 @@ async function createRoom(){
         p1:{uid:myUid,name:name,score:0},
         p2:null,
         p3:null
-      }
+      },
+      lastAction:null,
+      gameFinished:null,
+      gameHistory:[]
     };
     await db.collection("rooms").doc(code).set(data);
     openRoom(code);
+    requestWakeLock();
   }catch(e){message("Could not create room: "+e.message);}
 }
 
@@ -176,6 +194,7 @@ async function joinRoom(){
       tx.update(ref,{["players."+slot]:{uid:myUid,name:name,score:0}});
     });
     openRoom(code);
+    requestWakeLock();
   }catch(e){message(e.message);}
 }
 
@@ -248,6 +267,11 @@ function render(){
       </div>`;
     }).join("");
   setupColorWheels();
+  document.getElementById("undoButton").disabled=!host||!currentData.lastAction;
+  document.getElementById("undoButton").style.opacity=currentData.lastAction?"1":".45";
+  renderWinner();
+  if(!document.getElementById("historyPanel").classList.contains("hidden"))renderHistory();
+  if(!currentData.gameFinished)requestWakeLock();
   message(host?"You are the host.":"Live scoreboard connected.");
 }
 
@@ -371,13 +395,110 @@ async function changeColor(slot,color){
 }
 
 async function changeScore(slot,amount){
+  if(currentData?.gameFinished)return message("The game is finished. The host must start a new game.");
   try{
-    await db.collection("rooms").doc(currentRoom).update({
-      ["players."+slot+".score"]:
-        firebase.firestore.FieldValue.increment(amount)
+    const ref=db.collection("rooms").doc(currentRoom);
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref);
+      if(!snap.exists)throw Error("Room not found.");
+      const data=snap.data(), player=data.players[slot];
+      if(!player)throw Error("That player is no longer in the room.");
+      const previousScore=player.score;
+      tx.update(ref,{
+        ["players."+slot+".score"]:previousScore+amount,
+        lastAction:{slot:slot,delta:amount,previousScore:previousScore,byUid:myUid,at:Date.now()}
+      });
     });
   }catch(e){message("Score update failed: "+e.message);}
 }
+
+async function undoLastScore(){
+  if(currentData?.hostUid!==myUid)return;
+  const action=currentData.lastAction;
+  if(!action)return message("There is no score change to undo.");
+  try{
+    const ref=db.collection("rooms").doc(currentRoom);
+    await db.runTransaction(async tx=>{
+      const snap=await tx.get(ref), data=snap.data();
+      if(!data || !data.lastAction || data.lastAction.at!==action.at)
+        throw Error("The latest score change has already changed. Try again.");
+      if(!data.players[action.slot])throw Error("That player is no longer in the room.");
+      tx.update(ref,{
+        ["players."+action.slot+".score"]:action.previousScore,
+        lastAction:null
+      });
+    });
+  }catch(e){message("Undo failed: "+e.message);}
+}
+
+function getGameResult(players){
+  const active=Object.values(players).filter(Boolean);
+  if(!active.length)return {winner:"No players",tie:false};
+  const high=Math.max(...active.map(p=>p.score));
+  const leaders=active.filter(p=>p.score===high);
+  return {winner:leaders.map(p=>p.name).join(" & "),tie:leaders.length>1,score:high};
+}
+
+async function finishGame(){
+  if(currentData?.hostUid!==myUid)return;
+  if(currentData.gameFinished)return message("This game has already been finished.");
+  const result=getGameResult(currentData.players);
+  const scores={};
+  ["p1","p2","p3"].forEach(slot=>{
+    const p=currentData.players[slot];
+    if(p)scores[slot]={name:p.name,score:p.score};
+  });
+  const record={
+    finishedAt:Date.now(),
+    scores:scores,
+    winner:result.winner,
+    tie:result.tie,
+    winningScore:result.score
+  };
+  try{
+    await db.collection("rooms").doc(currentRoom).update({
+      gameFinished:record,
+      gameHistory:firebase.firestore.FieldValue.arrayUnion(record)
+    });
+  }catch(e){message("Could not finish game: "+e.message);}
+}
+
+function toggleHistory(){
+  const panel=document.getElementById("historyPanel");
+  panel.classList.toggle("hidden");
+  if(!panel.classList.contains("hidden"))renderHistory();
+}
+function renderHistory(){
+  const panel=document.getElementById("historyPanel");
+  const history=currentData?.gameHistory||[];
+  if(!history.length){panel.innerHTML='<div class="small">No completed games yet.</div>';return;}
+  panel.innerHTML=history.slice().reverse().map((game,index)=>{
+    const date=new Date(game.finishedAt).toLocaleString();
+    const scores=Object.values(game.scores||{}).map(p=>escapeText(p.name)+": "+p.score).join(" · ");
+    return '<div class="history-entry"><strong>Game '+(history.length-index)+'</strong> — '+escapeText(date)+'<br>'+scores+'<br><strong>'+(game.tie?'Tie: ':'Winner: ')+escapeText(game.winner)+'</strong></div>';
+  }).join("");
+}
+
+function renderWinner(){
+  const overlay=document.getElementById("winnerOverlay");
+  const content=document.getElementById("winnerContent");
+  const game=currentData?.gameFinished;
+  if(!game){overlay.classList.add("hidden");return;}
+  overlay.classList.remove("hidden");
+  content.innerHTML=(game.tie?"IT'S A TIE!":"🏆 "+escapeText(game.winner)+" WINS!")+ 
+    '<small>Final score: '+game.winningScore+'<br>The host can start a new game when ready.</small>';
+}
+
+function requestWakeLock(){
+  if(!("wakeLock" in navigator))return;
+  if(document.visibilityState!=="visible")return;
+  navigator.wakeLock.request("screen").then(lock=>{
+    window.scoreboardWakeLock=lock;
+  }).catch(()=>{});
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible" && currentRoom && !currentData?.gameFinished)requestWakeLock();
+});
 
 async function renamePlayer(slot){
   const old=currentData.players[slot].name;
@@ -403,12 +524,13 @@ async function removePlayer(slot){
 async function resetGame(){
   if(!confirm("Reset all player scores to zero?"))return;
   try{
-    const updates={};
+    const updates={lastAction:null,gameFinished:null};
     ["p1","p2","p3"].forEach(slot=>{
       if(currentData.players[slot])
         updates["players."+slot+".score"]=0;
     });
     await db.collection("rooms").doc(currentRoom).update(updates);
+    requestWakeLock();
   }catch(e){message("Reset failed: "+e.message);}
 }
 
