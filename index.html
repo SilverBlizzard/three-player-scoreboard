@@ -56,7 +56,8 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
   #game>.small,#roomCode,#game>button.gray,#hostControls{display:none!important}
   #players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch;flex:1;min-height:0}
   #players.two-players{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .player{margin:0;padding:8px;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:4px;min-height:0}
+  .player{margin:0;padding:8px;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:4px;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+  .buttons{display:none!important}
   .player>.small,.color-picker,.player>.gray,.player>.make-host{display:none!important}
   .name{font-size:clamp(30px,8vh,52px);line-height:1.08;text-align:center;width:100%;overflow-wrap:anywhere}
   .score{font-size:clamp(42px,min(66vh,24vw),480px);line-height:1;white-space:nowrap;overflow:hidden;width:100%;text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
@@ -123,6 +124,30 @@ let currentRoom = null;
 let currentData = null;
 let unsubscribe = null;
 let myUid = null;
+
+// Landscape scoring uses vertical swipes instead of visible score buttons.
+let scoreSwipeStart=null;
+const playersSwipeArea=document.getElementById("players");
+playersSwipeArea.addEventListener("pointerdown",e=>{
+  if(!window.matchMedia("(orientation: landscape)").matches || e.pointerType!=="touch")return;
+  if(e.target.closest("button,canvas,input"))return;
+  const card=e.target.closest(".player");
+  if(!card)return;
+  scoreSwipeStart={slot:card.dataset.slot,x:e.clientX,y:e.clientY,card:card};
+  try{card.setPointerCapture(e.pointerId);}catch(err){}
+});
+playersSwipeArea.addEventListener("pointerup",e=>{
+  if(!scoreSwipeStart)return;
+  const start=scoreSwipeStart;
+  scoreSwipeStart=null;
+  if(!window.matchMedia("(orientation: landscape)").matches)return;
+  const dx=e.clientX-start.x,dy=e.clientY-start.y;
+  if(Math.abs(dy)<35 || Math.abs(dy)<Math.abs(dx)*1.2)return;
+  const player=currentData?.players?.[start.slot];
+  if(!player || !(currentData.hostUid===myUid || player.uid===myUid))return;
+  changeScore(start.slot,dy<0?1:-1);
+});
+playersSwipeArea.addEventListener("pointercancel",()=>{scoreSwipeStart=null;});
 
 function message(t){
   document.getElementById("message").textContent=t;
