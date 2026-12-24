@@ -59,7 +59,7 @@ button{border:0;border-radius:12px;padding:16px;color:white;font-size:20px;font-
   .player{margin:0;padding:8px;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:4px;min-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
   .buttons{display:none!important}
   .player>.small,.color-picker,.player>.gray,.player>.make-host{display:none!important}
-  .name{font-size:clamp(42px,min(66vh,24vw),480px);line-height:.95;text-align:center;width:100%;overflow-wrap:anywhere}
+  .name{font-size:clamp(28px,8vh,52px);line-height:.95;text-align:center;width:100%;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
   .score{font-size:clamp(42px,min(66vh,24vw),480px);line-height:1;white-space:nowrap;overflow:hidden;width:100%;text-align:center;flex:1;display:flex;align-items:center;justify-content:center}
   .buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;max-width:220px;flex-shrink:0}
   .buttons button{height:clamp(34px,8vh,54px);font-size:clamp(18px,4vh,27px);padding:3px}
@@ -333,6 +333,7 @@ function render(){
         ${slot!=="p1"?`<button class="gray" onclick="removePlayer('${slot}')">REMOVE PLAYER</button>`:""}`:""}
       </div>`;
     }).join("");
+  fitLandscapeNames();
   setupColorWheels();
   document.getElementById("undoButton").disabled=!host||!currentData.lastAction;
   document.getElementById("undoButton").style.opacity=currentData.lastAction?"1":".45";
@@ -341,6 +342,20 @@ function render(){
   if(!currentData.gameFinished)requestWakeLock();
   message(host?"You are the host.":"Live scoreboard connected.");
 }
+
+function fitLandscapeNames(){
+  if(!window.matchMedia("(orientation: landscape)").matches)return;
+  document.querySelectorAll("#players .name").forEach(name=>{
+    let size=Math.min(52,Math.max(28,window.innerHeight*0.08));
+    name.style.fontSize=size+"px";
+    while(name.scrollWidth>name.clientWidth && size>14){
+      size-=1;
+      name.style.fontSize=size+"px";
+    }
+  });
+}
+window.addEventListener("resize",fitLandscapeNames);
+window.addEventListener("orientationchange",()=>setTimeout(fitLandscapeNames,100));
 
 function escapeText(s){
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
