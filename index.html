@@ -345,13 +345,19 @@ function render(){
 
 function fitLandscapeNames(){
   if(!window.matchMedia("(orientation: landscape)").matches)return;
+  const measureCanvas=document.createElement("canvas");
+  const context=measureCanvas.getContext("2d");
   document.querySelectorAll("#players .name").forEach(name=>{
-    let size=Math.min(52,Math.max(28,window.innerHeight*0.08));
+    const text=name.textContent||"";
+    const availableWidth=Math.max(0,name.clientWidth-8);
+    if(!availableWidth || !text)return;
+    let size=52;
+    context.font="bold "+size+"px Arial";
+    const textWidth=context.measureText(text).width;
+    if(textWidth>0)size=Math.max(14,Math.min(110,size*availableWidth/textWidth));
     name.style.fontSize=size+"px";
-    while(name.scrollWidth>name.clientWidth && size>14){
-      size-=1;
-      name.style.fontSize=size+"px";
-    }
+    name.style.whiteSpace="nowrap";
+    name.style.overflow="hidden";
   });
 }
 window.addEventListener("resize",fitLandscapeNames);
